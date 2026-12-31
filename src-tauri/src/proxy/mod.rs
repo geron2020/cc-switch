@@ -42,6 +42,8 @@ pub mod thinking_budget_rectifier;
 pub mod thinking_optimizer;
 pub mod thinking_rectifier;
 pub(crate) mod tool_media;
+pub mod turn_compactor;
+pub mod image_guard;
 pub(crate) mod types;
 pub(crate) mod upstream_guard;
 pub(crate) mod upstream_pool;
@@ -50,6 +52,8 @@ pub mod usage;
 
 #[cfg(test)]
 mod tests_issue_7271;
+#[cfg(test)]
+mod tests_turn_compactor_e2e;
 #[cfg(test)]
 mod tests_upstream_stream_mode;
 

@@ -85,6 +85,10 @@ pub struct RequestContext {
     /// 用量记录用这个 ID，不按响应现算。Antigravity 的 genai 请求由 `labels` 拼出
     /// `agy:<会话>:<步骤>`，和会话日志导入的 ID 一样，两边才不会各记一份。
     pub usage_request_id: Option<String>,
+    /// 百轮压缩器的"出站 input 暂存槽"：forwarder 在请求定稿后写入最终发往上游的
+    /// `input`，响应完成后由 response_processor 读出来，和响应的 `output` 一起存成
+    /// `previous_response_id` 快照。
+    pub turn_compactor_input: std::sync::Arc<std::sync::Mutex<Option<Vec<serde_json::Value>>>>,
 }
 
 impl RequestContext {
@@ -269,6 +273,7 @@ impl RequestContext {
             privacy_filter_config,
             is_stack,
             usage_request_id: None,
+            turn_compactor_input: std::sync::Arc::new(std::sync::Mutex::new(None)),
         })
     }
 
@@ -343,6 +348,7 @@ impl RequestContext {
         .route_revision(self.route_revision)
         .privacy_filter(self.privacy_filter_config.clone())
         .copilot_auto_sessions(state.copilot_auto_sessions.clone())
+        .turn_compactor_input(self.turn_compactor_input.clone())
     }
 
     /// 获取 Provider 列表（用于故障转移）

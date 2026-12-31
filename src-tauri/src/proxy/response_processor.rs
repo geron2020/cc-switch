@@ -276,6 +276,26 @@ pub async fn handle_non_streaming(
         body_bytes.len()
     );
 
+    // 百轮压缩器：非流式响应里直接带 {id, output}，存成 previous_response_id 快照。
+    // 不依赖 usage logging 开关；只有本请求确实记录了出站 input 才解析一次响应体。
+    let has_compactor_input = ctx
+        .turn_compactor_input
+        .lock()
+        .map(|guard| guard.is_some())
+        .unwrap_or(false);
+    if has_compactor_input {
+        if let Ok(json_value) = serde_json::from_slice::<Value>(&body_bytes) {
+            if let Some(input) = ctx
+                .turn_compactor_input
+                .lock()
+                .ok()
+                .and_then(|mut guard| guard.take())
+            {
+                super::turn_compactor::capture_snapshot_from_response_object(&json_value, &input);
+            }
+        }
+    }
+
     // 解析并记录使用量。关闭 usage logging 时直接跳过，避免非流式响应整包 JSON parse。
     if usage_logging_enabled(state) {
         if let Ok(json_value) = serde_json::from_slice::<Value>(&body_bytes) {
@@ -821,7 +841,12 @@ pub(crate) fn create_usage_collector(
         .try_read()
         .map(|c| c.enable_logging)
         .unwrap_or(true);
-    if !logging_enabled {
+    let has_compactor_input = ctx
+        .turn_compactor_input
+        .lock()
+        .map(|guard| guard.is_some())
+        .unwrap_or(false);
+    if !logging_enabled && !has_compactor_input {
         return None;
     }
 
@@ -846,6 +871,8 @@ pub(crate) fn create_usage_collector(
     let model_extractor = parser_config.model_extractor;
     let session_id = ctx.session_id.clone();
     let usage_request_id = ctx.usage_request_id.clone();
+    // 百轮压缩器：把请求定稿时记下的出站 input 带进回调，响应完成后存快照。
+    let compactor_input = ctx.turn_compactor_input.clone();
 
     // Gemini may send only {"error": ...} after the HTTP 200 headers.
     let gemini_protocol = parser_config.app_type_str == "gemini";
@@ -856,6 +883,18 @@ pub(crate) fn create_usage_collector(
         start_time,
         parser_config.stream_event_filter,
         move |events, first_token_ms| {
+            // 百轮压缩器：response.completed 事件里带 response.{id, output}，存成
+            // previous_response_id 快照（供下一次增量请求还原完整上下文）。
+            if let Some(input) = compactor_input
+                .lock()
+                .ok()
+                .and_then(|mut guard| guard.take())
+            {
+                super::turn_compactor::capture_snapshot_from_events(&events, &input);
+            }
+            if !logging_enabled {
+                return;
+            }
             let speed = super::usage::codex_pricing::stream_speed(&events, requested_speed);
             let stream_error = if gemini_protocol {
                 events.iter().rev().find_map(|event| {

@@ -219,6 +219,8 @@ pub struct RequestForwarder {
     #[cfg(test)]
     pub(super) test_codex_oauth: Option<(Arc<CodexOAuthManager>, String)>,
     pub(crate) copilot_auto_sessions: Arc<super::copilot_auto_session::AutoSessionManager>,
+    /// 百轮压缩器出站 input 暂存槽（见 RequestContext::turn_compactor_input）。
+    turn_compactor_input: Option<Arc<std::sync::Mutex<Option<Vec<Value>>>>>,
 }
 
 impl RequestForwarder {
@@ -387,6 +389,7 @@ impl RequestForwarder {
             copilot_auto_sessions: Arc::new(
                 super::copilot_auto_session::AutoSessionManager::default(),
             ),
+            turn_compactor_input: None,
         }
     }
 
@@ -395,6 +398,15 @@ impl RequestForwarder {
         sessions: Arc<super::copilot_auto_session::AutoSessionManager>,
     ) -> Self {
         self.copilot_auto_sessions = sessions;
+        self
+    }
+
+    /// 接入百轮压缩器的出站 input 暂存槽。
+    pub fn turn_compactor_input(
+        mut self,
+        slot: Arc<std::sync::Mutex<Option<Vec<Value>>>>,
+    ) -> Self {
+        self.turn_compactor_input = Some(slot);
         self
     }
 
@@ -2439,6 +2451,31 @@ impl RequestForwarder {
             privacy_dirty |= self.apply_media_prevention(&mut request_body, provider) > 0;
         }
 
+        // 百轮自动压缩（XingchiCompactor turn-guard 移植）：previous_response_id 快照还原 →
+        // 内联大图压缩 → 孤儿 tool output 清洗 → 旧轮次折叠。只处理原生 Responses 请求体。
+        if matches!(app_type, AppType::Codex)
+            && !codex_responses_to_chat
+            && !codex_responses_to_anthropic
+            && !codex_responses_to_gemini_native
+        {
+            if let Some(outcome) = super::turn_compactor::apply_codex_responses_body(
+                &mut request_body,
+                &effective_endpoint,
+            )
+            .await
+            {
+                if outcome.compacted {
+                    log::info!(
+                        "[Codex] Turn compactor folded turns {} -> {} (epoch {}, provider={})",
+                        outcome.before_turns,
+                        outcome.after_turns,
+                        outcome.epoch,
+                        provider.id
+                    );
+                }
+            }
+        }
+
         // 过滤私有参数（以 `_` 开头的字段），防止内部信息泄露到上游
         // 默认使用空白名单，过滤所有 _ 前缀字段
         let mut filtered_body = request_body;
@@ -2460,6 +2497,14 @@ impl RequestForwarder {
         }
         // 请求体到这里定稿；之后只读不改（日志哈希、序列化）
         let mut filtered_body = prepare_upstream_request_body(filtered_body);
+        // 记下最终发往上游的 Responses input，响应完成后存成 previous_response_id 快照。
+        if let Some(slot) = &self.turn_compactor_input {
+            if let Some(input) = filtered_body.get("input").and_then(Value::as_array) {
+                if let Ok(mut guard) = slot.lock() {
+                    *guard = Some(input.clone());
+                }
+            }
+        }
         if privacy_dirty {
             self.apply_privacy_filter(app_type, &mut filtered_body, "upstream");
         }

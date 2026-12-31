@@ -290,6 +290,7 @@ fn test_forwarder(
         copilot_auto_sessions: Arc::new(
             super::super::copilot_auto_session::AutoSessionManager::default(),
         ),
+        turn_compactor_input: None,
     }
 }
 
