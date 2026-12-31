@@ -1,5 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
+import { render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { AutoUpdatePrompt } from "@/components/AutoUpdatePrompt";
 
@@ -29,9 +28,8 @@ vi.mock("@/lib/api", () => ({
   settingsApi: api,
 }));
 
-const DISMISSED_KEY = "ccswitch:autoUpdate:promptDismissedVersion";
-
-describe("AutoUpdatePrompt", () => {
+// fork：应用内升级入口已屏蔽，后台下好的更新不再弹出安装提示（只显示"有更新"）。
+describe("AutoUpdatePrompt (in-app update hidden)", () => {
   beforeEach(() => {
     localStorage.clear();
     update.readyUpdate = null;
@@ -45,39 +43,13 @@ describe("AutoUpdatePrompt", () => {
     expect(container).toBeEmptyDOMElement();
   });
 
-  it("asks before installing and warns when routing is in use", () => {
+  it("stays hidden even when an update has been downloaded", () => {
     update.readyUpdate = { version: "4.1.0" };
     update.routingInUse = true;
-    render(<AutoUpdatePrompt />);
+    const { container } = render(<AutoUpdatePrompt />);
 
-    expect(screen.getByText("autoUpdate.readyTitle:4.1.0")).toBeInTheDocument();
-    expect(screen.getByText("autoUpdate.readyBodyRouting")).toBeInTheDocument();
-    expect(api.installUpdateAndRestart).not.toHaveBeenCalled();
-  });
-
-  it("installs only when the user confirms", async () => {
-    update.readyUpdate = { version: "4.1.0" };
-    render(<AutoUpdatePrompt />);
-
-    await userEvent.click(screen.getByText("autoUpdate.installNow"));
-    expect(api.installUpdateAndRestart).toHaveBeenCalledTimes(1);
-  });
-
-  it("'Later' hides the prompt for that version and remembers it", async () => {
-    update.readyUpdate = { version: "4.1.0" };
-    const { container, rerender } = render(<AutoUpdatePrompt />);
-
-    await userEvent.click(screen.getByText("autoUpdate.later"));
     expect(container).toBeEmptyDOMElement();
-    expect(localStorage.getItem(DISMISSED_KEY)).toBe("4.1.0");
-
-    // 之后下好了更新的版本，照样再问
-    update.readyUpdate = { version: "4.1.1" };
-    rerender(<AutoUpdatePrompt />);
-    await waitFor(() =>
-      expect(
-        screen.getByText("autoUpdate.readyTitle:4.1.1"),
-      ).toBeInTheDocument(),
-    );
+    expect(screen.queryByText("autoUpdate.installNow")).toBeNull();
+    expect(api.installUpdateAndRestart).not.toHaveBeenCalled();
   });
 });

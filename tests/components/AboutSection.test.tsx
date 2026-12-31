@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { AboutSection } from "@/components/settings/AboutSection";
@@ -77,37 +77,34 @@ describe("AboutSection update button", () => {
     update.checkUpdate.mockResolvedValue(false);
   });
 
-  it("disables the button and shows download status during auto download", async () => {
+  // fork：应用内升级入口已屏蔽——有更新时只显示提示，不出现「更新到 vX」按钮
+  it("hides the install button when an update is available and keeps the notice", async () => {
+    update.hasUpdate = true;
+    update.updateInfo = AVAILABLE;
+    await renderAbout();
+
+    expect(
+      screen.getByText("settings.updateAvailable:9.9.9"),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "settings.updateTo:9.9.9" }),
+    ).toBeNull();
+    expect(api.installUpdateAndRestart).not.toHaveBeenCalled();
+  });
+
+  it("keeps the download status text but no install button during auto download", async () => {
     update.hasUpdate = true;
     update.updateInfo = AVAILABLE;
     update.autoUpdateDownloading = true;
     await renderAbout(true);
 
-    const button = screen.getByRole("button", {
-      name: "autoUpdate.downloadingInline",
-    });
-    expect(button).toBeDisabled();
-    // 按钮和说明行显示同一句文案
-    expect(screen.getAllByText("autoUpdate.downloadingInline")).toHaveLength(2);
-
-    fireEvent.click(button);
+    expect(
+      screen.queryByRole("button", { name: "settings.updateTo:9.9.9" }),
+    ).toBeNull();
+    // 按钮没有了，只剩说明行那一句
+    expect(screen.getAllByText("autoUpdate.downloadingInline")).toHaveLength(1);
     expect(api.installUpdateAndRestart).not.toHaveBeenCalled();
     expect(update.checkUpdate).not.toHaveBeenCalled();
-  });
-
-  it("keeps the button clickable to install once an update is available", async () => {
-    update.hasUpdate = true;
-    update.updateInfo = AVAILABLE;
-    await renderAbout();
-
-    const button = screen.getByRole("button", {
-      name: "settings.updateTo:9.9.9",
-    });
-    expect(button).toBeEnabled();
-
-    await userEvent.click(button);
-    expect(api.installUpdateAndRestart).toHaveBeenCalledTimes(1);
-    expect(update.resetDismiss).toHaveBeenCalled();
   });
 
   it("disables the button while checking for updates", async () => {

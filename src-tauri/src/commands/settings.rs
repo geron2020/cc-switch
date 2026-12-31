@@ -753,6 +753,10 @@ pub async fn restart_app(app: AppHandle) -> Result<bool, String> {
 /// （离线）但手里有下好的包，也装那个包。
 #[tauri::command]
 pub async fn install_update_and_restart(app: AppHandle) -> Result<bool, String> {
+    // fork：应用内升级已屏蔽（只显示有更新，不提供安装按钮）
+    if !crate::app_update::in_app_update_enabled() {
+        return Err("此版本已屏蔽应用内更新，请手动下载安装新版".to_string());
+    }
     // 弹窗、关于页、托盘可能先后点了安装：第二次直接拒绝，避免两次安装同时替换应用、做退出清理
     let Some(_installing) = crate::app_update::begin_install() else {
         return Err("正在安装更新，请稍候".to_string());
@@ -864,6 +868,10 @@ pub async fn download_app_update(
     app: AppHandle,
 ) -> Result<Option<crate::app_update::ReadyUpdate>, String> {
     if !crate::app_update::auto_install_supported() {
+        return Ok(None);
+    }
+    // fork：应用内更新已屏蔽，后台不下载更新包
+    if !crate::app_update::in_app_update_enabled() {
         return Ok(None);
     }
     crate::app_update::download_latest(&app).await

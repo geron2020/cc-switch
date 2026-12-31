@@ -1363,6 +1363,28 @@
       "willLeaveRoute": "Desativar isso retorna os aplicativos que o utilizam para direto.",
       "leftRoute": "De volta ao direto: {{apps}}.",
       "stackNeedsRouting": "Ative o Roteamento primeiro."
+    },
+    "turnCompactor": {
+      "title": "Sobrescrita automática de turnos do Codex",
+      "help": "Alguns provedores de terceiros limitam o número de turnos do modelo em uma sessão (cerca de 100). Quando ativado, as requisições do Codex pelo proxy local do CC Switch dobram os turnos mais antigos em um resumo ao atingir o limite, mantendo apenas os turnos mais recentes completos. Compartilha ~/.xingchi-compactor/config.json com o XingchiCompactor independente.",
+      "enabled": "Ativar sobrescrita automática",
+      "enabledDescription": "Quando desligado, as requisições são encaminhadas sem dobrar o histórico",
+      "imageGuard": "Comprimir imagens automaticamente (< 1MB)",
+      "imageGuardDescription": "Imagens grandes acima do limite são reduzidas para até 950 KB",
+      "maxTurns": "Sobrescrever a cada X turnos",
+      "maxTurnsDescription": "Dispara pelos turnos de resposta do modelo; 50–92 recomendado",
+      "preset": "{{count}} turnos",
+      "keepRecentTurns": "Manter os últimos N turnos",
+      "keepRecentTurnsDescription": "Contexto completo recente de ferramentas mantido após a sobrescrita",
+      "mode": "Estratégia de sobrescrita",
+      "modeDescription": "O modo checkpoint preserva o Prompt Cache ao máximo",
+      "modeCheckpoint": "Resumo checkpoint",
+      "modeHandoff": "Passagem leve para nova sessão",
+      "statsTotal": "Requisições encaminhadas",
+      "statsCompacted": "Sobrescritas automáticas",
+      "statsRemaining": "Turnos até a sobrescrita",
+      "statsHint": "Contado desde a última inicialização do CC Switch",
+      "configPath": "Arquivo de configuração: {{path}}"
     }
   },
   "apps": {

@@ -9,6 +9,8 @@ import { extractErrorMessage } from "@/utils/errorUtils";
 
 // 点了「稍后」的版本记在本机：同一版本不再弹，侧栏红点、关于页按钮和托盘菜单里仍能安装
 const DISMISSED_KEY = "ccswitch:autoUpdate:promptDismissedVersion";
+// fork：屏蔽应用内升级入口，后台下好的更新不再弹出安装提示（只显示"有更新"）。
+const ALLOW_IN_APP_UPDATE: boolean = false;
 // 提示挂着时多久重取一次路由状态（本机 IPC，开销可忽略）
 const ROUTING_REFRESH_MS = 5000;
 
@@ -32,7 +34,8 @@ export function AutoUpdatePrompt() {
   const [installing, setInstalling] = useState(false);
 
   const version = readyUpdate?.version;
-  const visible = !!version && dismissedVersion !== version;
+  const visible =
+    ALLOW_IN_APP_UPDATE && !!version && dismissedVersion !== version;
 
   // 显示期间定时重取状态：用户可能在提示挂着时才开路由，「请求会中断」的警告要跟上
   useEffect(() => {

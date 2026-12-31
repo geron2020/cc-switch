@@ -78,8 +78,14 @@ pub fn auto_install_supported() -> bool {
     !is_portable() && platform_supports_self_install()
 }
 
+/// fork：应用内升级入口已屏蔽——只提示「有更新」，不下载、不安装、不显示安装入口。
+/// 防止误点把定制版（内置 turn compactor）覆盖成上游官方版。
+pub fn in_app_update_enabled() -> bool {
+    false
+}
+
 fn enabled() -> bool {
-    crate::settings::get_settings().auto_update_enabled
+    in_app_update_enabled() && crate::settings::get_settings().auto_update_enabled
 }
 
 fn pending_guard() -> std::sync::MutexGuard<'static, Option<PendingUpdate>> {
