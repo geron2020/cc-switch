@@ -10,6 +10,13 @@ export { usageApi } from "./usage";
 export { vscodeApi } from "./vscode";
 export { openclawApi } from "./openclaw";
 export { sessionsApi } from "./sessions";
+export { turnCompactorApi } from "./turnCompactor";
+export type {
+  TurnCompactorConfig,
+  TurnCompactorMode,
+  TurnCompactorStats,
+  TurnCompactorStatus,
+} from "./turnCompactor";
 export * as authApi from "./auth";
 export * as copilotApi from "./copilot";
 export type { ProviderSwitchEvent } from "./providers";

@@ -1265,6 +1265,28 @@
       "willLeaveRoute": "Beim Ausschalten kehren Apps, die diese Funktion nutzen, zu Direkt zurück.",
       "leftRoute": "Zurück zu Direkt: {{apps}}.",
       "stackNeedsRouting": "Schalten Sie zuerst Routing ein."
+    },
+    "turnCompactor": {
+      "title": "Codex-Turn-Autokomprimierung",
+      "help": "Einige Drittanbieter begrenzen die Zahl der Modell-Turns pro Sitzung (etwa 100). Wenn aktiviert, falten Codex-Anfragen über den lokalen Proxy von CC Switch ältere Turns ab dem Schwellenwert zu einer Zusammenfassung zusammen und behalten nur die neuesten Turns vollständig. Die Konfiguration wird mit dem eigenständigen XingchiCompactor geteilt (~/.xingchi-compactor/config.json).",
+      "enabled": "Autokomprimierung aktivieren",
+      "enabledDescription": "Wenn aus, werden Anfragen unverändert weitergeleitet",
+      "imageGuard": "Bilder automatisch komprimieren (< 1MB)",
+      "imageGuardDescription": "Zu große Bilder werden auf unter 950 KB verkleinert",
+      "maxTurns": "Alle X Turns automatisch komprimieren",
+      "maxTurnsDescription": "Ausgelöst nach Modell-Antwort-Turns; 50–92 empfohlen",
+      "preset": "{{count}} Turns",
+      "keepRecentTurns": "Letzte N Turns behalten",
+      "keepRecentTurnsDescription": "Vollständiger neuerer Tool-Kontext nach dem Komprimieren",
+      "mode": "Komprimierungsstrategie",
+      "modeDescription": "Checkpoint-Modus erhält den Prompt Cache möglichst weit",
+      "modeCheckpoint": "Checkpoint-Zusammenfassung",
+      "modeHandoff": "Leichte Übergabe an neue Sitzung",
+      "statsTotal": "Weitergeleitete Anfragen",
+      "statsCompacted": "Automatische Komprimierungen",
+      "statsRemaining": "Turns bis zur Komprimierung",
+      "statsHint": "Gezählt seit dem letzten Start von CC Switch",
+      "configPath": "Konfigurationsdatei: {{path}}"
     }
   },
   "apps": {

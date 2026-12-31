@@ -1265,6 +1265,28 @@
       "willLeaveRoute": "끄면 이 기능을 사용 중인 앱은 직접 연결로 돌아갑니다.",
       "leftRoute": "직접 연결로 돌아온 앱: {{apps}}.",
       "stackNeedsRouting": "먼저 라우팅을 켜세요."
+    },
+    "turnCompactor": {
+      "title": "Codex 턴 자동 압축",
+      "help": "일부 서드파티 업스트림은 세션당 모델 응답 턴 수에 상한(약 100턴)이 있습니다. 활성화하면 CC Switch 로컬 프록시를 거치는 Codex 요청이 임계값에 도달했을 때 오래된 턴을 요약으로 접어 최근 몇 턴의 전체 컨텍스트만 유지합니다. 설정은 독립형 XingchiCompactor와 ~/.xingchi-compactor/config.json을 공유합니다.",
+      "enabled": "자동 압축 사용",
+      "enabledDescription": "끄면 기록을 접지 않고 그대로 전달합니다",
+      "imageGuard": "이미지 자동 압축 (< 1MB)",
+      "imageGuardDescription": "초과한 큰 이미지는 950KB 이내로 줄입니다",
+      "maxTurns": "X턴마다 자동 압축",
+      "maxTurnsDescription": "모델 응답 턴 기준으로 작동, 50~92턴 권장",
+      "preset": "{{count}}턴",
+      "keepRecentTurns": "최근 N턴 유지",
+      "keepRecentTurnsDescription": "압축 후 유지할 최근 전체 도구 컨텍스트",
+      "mode": "압축 전략",
+      "modeDescription": "체크포인트 모드는 Prompt Cache를 최대한 유지합니다",
+      "modeCheckpoint": "체크포인트 요약",
+      "modeHandoff": "경량 새 세션 인계",
+      "statsTotal": "누적 전달 요청",
+      "statsCompacted": "자동 압축 횟수",
+      "statsRemaining": "압축까지 남은 턴",
+      "statsHint": "이번 CC Switch 시작 이후 누적",
+      "configPath": "설정 파일: {{path}}"
     }
   },
   "apps": {

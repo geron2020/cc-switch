@@ -1265,6 +1265,28 @@
       "willLeaveRoute": "Kapatırsanız bu özelliği kullanan uygulamalar doğrudan bağlantıya döner.",
       "leftRoute": "Doğrudan bağlantıya dönen uygulamalar: {{apps}}.",
       "stackNeedsRouting": "Önce Yönlendirme'yi açın."
+    },
+    "turnCompactor": {
+      "title": "Codex tur otomatik sıkıştırma",
+      "help": "Bazı üçüncü taraf sağlayıcılar bir oturumdaki model yanıt turu sayısını sınırlar (yaklaşık 100 tur). Etkinleştirildiğinde, CC Switch yerel proxy'sinden geçen Codex istekleri eşik aşılınca eski turları bir özete katlar ve yalnızca en yeni turların tam bağlamını korur. Ayar dosyası bağımsız XingchiCompactor ile ortaktır (~/.xingchi-compactor/config.json).",
+      "enabled": "Otomatik sıkıştırmayı etkinleştir",
+      "enabledDescription": "Kapalıyken istekler geçmiş katlanmadan iletilir",
+      "imageGuard": "Görselleri otomatik sıkıştır (< 1MB)",
+      "imageGuardDescription": "Sınırı aşan görseller 950 KB içine küçültülür",
+      "maxTurns": "Her X turda otomatik sıkıştır",
+      "maxTurnsDescription": "Model yanıt turlarına göre tetiklenir; 50–92 önerilir",
+      "preset": "{{count}} tur",
+      "keepRecentTurns": "Son N turu koru",
+      "keepRecentTurnsDescription": "Sıkıştırmadan sonra korunan tam araç bağlamı",
+      "mode": "Sıkıştırma stratejisi",
+      "modeDescription": "Kontrol noktası modu Prompt Cache'i mümkün olduğunca korur",
+      "modeCheckpoint": "Kontrol noktası özeti",
+      "modeHandoff": "Hafif yeni oturum devri",
+      "statsTotal": "İletilen istek",
+      "statsCompacted": "Otomatik sıkıştırma",
+      "statsRemaining": "Sıkıştırmaya kalan tur",
+      "statsHint": "CC Switch'in bu açılışından bu yana sayılır",
+      "configPath": "Ayar dosyası: {{path}}"
     }
   },
   "apps": {

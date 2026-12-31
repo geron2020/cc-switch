@@ -12,6 +12,7 @@
 //! 文字细节字符串（摘要模板）与 JS 版保持逐字一致，方便对照。
 
 use std::collections::{HashMap, HashSet, VecDeque};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{LazyLock, Mutex};
 use std::time::Instant;
 
@@ -161,23 +162,133 @@ impl CompactorOptions {
     }
 
     pub fn load_from_file() -> Self {
-        // 与 JS 插件一致：XINGCHI_COMPACTOR_HOME 可覆盖配置目录（测试/多实例用）。
-        let dir = match std::env::var_os("XINGCHI_COMPACTOR_HOME") {
-            Some(dir) => std::path::PathBuf::from(dir),
-            None => match dirs::home_dir() {
-                Some(home) => home.join(".xingchi-compactor"),
-                None => return Self::default(),
-            },
-        };
-        let path = dir.join("config.json");
-        match std::fs::read_to_string(&path) {
-            Ok(text) => match serde_json::from_str::<Value>(&text) {
+        match config_file_path().and_then(|path| std::fs::read_to_string(path).ok()) {
+            Some(text) => match serde_json::from_str::<Value>(&text) {
                 Ok(v) => Self::from_json(&v),
                 Err(_) => Self::default(),
             },
-            Err(_) => Self::default(),
+            None => Self::default(),
         }
     }
+}
+
+/// 配置目录：与 JS 插件一致，`XINGCHI_COMPACTOR_HOME` 可覆盖（测试/多实例用），
+/// 默认 `~/.xingchi-compactor`。
+pub fn config_dir() -> Option<std::path::PathBuf> {
+    match std::env::var_os("XINGCHI_COMPACTOR_HOME") {
+        Some(dir) => Some(std::path::PathBuf::from(dir)),
+        None => dirs::home_dir().map(|home| home.join(".xingchi-compactor")),
+    }
+}
+
+pub fn config_file_path() -> Option<std::path::PathBuf> {
+    config_dir().map(|dir| dir.join("config.json"))
+}
+
+/// 读取磁盘上的原始配置 JSON；不存在或损坏时返回空对象。
+pub fn load_config_json() -> Value {
+    config_file_path()
+        .and_then(|path| std::fs::read_to_string(path).ok())
+        .and_then(|text| serde_json::from_str::<Value>(&text).ok())
+        .filter(Value::is_object)
+        .unwrap_or_else(|| json!({}))
+}
+
+/// 把 `CompactorOptions` 序列成与 config.json 同名的规范化 JSON（给设置界面用）。
+pub fn normalized_config_json(raw: &Value) -> Value {
+    let opts = CompactorOptions::from_json(raw);
+    json!({
+        "enabled": opts.enabled,
+        "imageGuard": opts.image_guard,
+        "allowWebSocket": opts.allow_websocket,
+        "mode": if opts.handoff { "handoff" } else { "checkpoint" },
+        "maxTurns": opts.max_turns,
+        "keepRecentTurns": opts.keep_recent_turns,
+        "handoffKeepTurns": opts.handoff_keep_turns,
+        "rotateCacheKey": opts.rotate_cache_key,
+        "chunkedDigest": opts.chunked_digest,
+        "isolateBranchCacheKey": opts.isolate_branch_cache_key,
+        "preserveAdditionalTools": opts.preserve_additional_tools,
+        "maxDigestChars": opts.max_digest_chars,
+    })
+}
+
+const CONFIG_KEYS: &[&str] = &[
+    "enabled",
+    "imageGuard",
+    "allowWebSocket",
+    "mode",
+    "maxTurns",
+    "keepRecentTurns",
+    "handoffKeepTurns",
+    "rotateCacheKey",
+    "chunkedDigest",
+    "isolateBranchCacheKey",
+    "preserveAdditionalTools",
+    "maxDigestChars",
+];
+
+/// 把设置面板提交的字段合并进 `config.json`（保留其他未知字段与顺序），
+/// 返回规范化后的完整配置。写入采用「临时文件 + rename」。
+pub fn save_config_json(patch: &Value) -> Result<Value, String> {
+    let path = config_file_path().ok_or_else(|| "无法确定配置目录".to_string())?;
+    let mut stored = load_config_json();
+    if !stored.is_object() {
+        stored = json!({});
+    }
+    if let Some(patch_obj) = patch.as_object() {
+        let obj = stored.as_object_mut().expect("stored is object");
+        for (key, value) in patch_obj {
+            if CONFIG_KEYS.contains(&key.as_str()) && !value.is_null() {
+                obj.insert(key.clone(), value.clone());
+            }
+        }
+    }
+    if let Some(parent) = path.parent() {
+        std::fs::create_dir_all(parent).map_err(|e| format!("创建配置目录失败: {e}"))?;
+    }
+    let text = serde_json::to_string_pretty(&stored).map_err(|e| e.to_string())?;
+    let tmp = path.with_extension("json.tmp");
+    std::fs::write(&tmp, format!("{text}\n")).map_err(|e| format!("写入配置失败: {e}"))?;
+    std::fs::rename(&tmp, &path).map_err(|e| format!("保存配置失败: {e}"))?;
+    Ok(normalized_config_json(&stored))
+}
+
+// ============================================================================
+// 运行统计（与独立版 daemon 的 stats 含义一致；进程内累计，重启清零）
+// ============================================================================
+
+static STAT_TOTAL_REQUESTS: AtomicU64 = AtomicU64::new(0);
+static STAT_COMPACTED: AtomicU64 = AtomicU64::new(0);
+static STAT_LAST_OBSERVED_TURNS: AtomicU64 = AtomicU64::new(0);
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct CompactorStatsSnapshot {
+    pub total_requests: u64,
+    pub compacted: u64,
+    pub last_observed_turns: u64,
+    pub remaining_turns: usize,
+}
+
+/// 读取统计快照。`remaining_turns = maxTurns - 最近一次观测到的轮数`（不小于 0）。
+pub fn stats_snapshot(opts: &CompactorOptions) -> CompactorStatsSnapshot {
+    let last_observed_turns = STAT_LAST_OBSERVED_TURNS.load(Ordering::Relaxed);
+    let remaining_turns = (opts.max_turns as u64)
+        .saturating_sub(last_observed_turns)
+        .min(usize::MAX as u64) as usize;
+    CompactorStatsSnapshot {
+        total_requests: STAT_TOTAL_REQUESTS.load(Ordering::Relaxed),
+        compacted: STAT_COMPACTED.load(Ordering::Relaxed),
+        last_observed_turns,
+        remaining_turns,
+    }
+}
+
+#[cfg(test)]
+fn reset_stats_for_test() {
+    STAT_TOTAL_REQUESTS.store(0, Ordering::Relaxed);
+    STAT_COMPACTED.store(0, Ordering::Relaxed);
+    STAT_LAST_OBSERVED_TURNS.store(0, Ordering::Relaxed);
 }
 
 // ============================================================================
@@ -1644,8 +1755,17 @@ pub async fn apply_codex_responses_body(
     body: &mut Value,
     endpoint: &str,
 ) -> Option<CompactionResult> {
+    STAT_TOTAL_REQUESTS.fetch_add(1, Ordering::Relaxed);
     let opts = CompactorOptions::load_from_file();
-    apply_codex_responses_body_with(body, endpoint, &opts).await
+    let result = apply_codex_responses_body_with(body, endpoint, &opts).await;
+    if let Some(res) = &result {
+        STAT_LAST_OBSERVED_TURNS.store(res.total_turns as u64, Ordering::Relaxed);
+        if res.compacted {
+            STAT_COMPACTED.fetch_add(1, Ordering::Relaxed);
+            STAT_LAST_OBSERVED_TURNS.store(res.after_turns as u64, Ordering::Relaxed);
+        }
+    }
+    result
 }
 
 /// 与 [`apply_codex_responses_body`] 相同，但配置由调用方给出（测试用）。
@@ -1827,6 +1947,7 @@ pub fn capture_snapshot_from_events(events: &[Value], input_items: &[Value]) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use serial_test::serial;
 
     fn make_responses_turns(count: usize) -> Value {
         let mut input = vec![
@@ -1981,5 +2102,86 @@ mod tests {
         assert!(res.compacted);
         assert_eq!(res.before_turns, 20);
         assert!(res.after_turns < 20);
+    }
+
+    #[test]
+    #[serial]
+    fn save_config_json_merges_clamps_and_keeps_unknown_keys() {
+        let dir = tempfile::tempdir().unwrap();
+        std::env::set_var("XINGCHI_COMPACTOR_HOME", dir.path());
+        std::fs::write(
+            dir.path().join("config.json"),
+            r#"{"enabled":true,"maxDigestChars":48000,"customKey":"keep-me"}"#,
+        )
+        .unwrap();
+
+        let saved = save_config_json(&json!({
+            "maxTurns": 200,
+            "keepRecentTurns": 30,
+            "mode": "handoff",
+            "imageGuard": false,
+            "unknownField": 1,
+        }))
+        .unwrap();
+        // maxTurns 夹到 10..98
+        assert_eq!(saved["maxTurns"], json!(98));
+        assert_eq!(saved["keepRecentTurns"], json!(30));
+        assert_eq!(saved["mode"], json!("handoff"));
+        assert_eq!(saved["imageGuard"], json!(false));
+        assert_eq!(saved["enabled"], json!(true));
+
+        let on_disk: Value = serde_json::from_str(
+            &std::fs::read_to_string(dir.path().join("config.json")).unwrap(),
+        )
+        .unwrap();
+        assert_eq!(on_disk["customKey"], json!("keep-me"));
+        assert_eq!(on_disk["maxDigestChars"], json!(48000));
+        assert!(on_disk.get("unknownField").is_none());
+
+        let opts = CompactorOptions::load_from_file();
+        assert!(opts.handoff);
+        assert_eq!(opts.max_turns, 98);
+        assert_eq!(opts.keep_recent_turns, 30);
+        assert!(!opts.image_guard);
+
+        std::env::remove_var("XINGCHI_COMPACTOR_HOME");
+    }
+
+    #[tokio::test]
+    #[serial]
+    async fn apply_records_stats_and_remaining_turns() {
+        let dir = tempfile::tempdir().unwrap();
+        std::env::set_var("XINGCHI_COMPACTOR_HOME", dir.path());
+        std::fs::write(
+            dir.path().join("config.json"),
+            r#"{"enabled":true,"imageGuard":false,"maxTurns":20,"keepRecentTurns":6}"#,
+        )
+        .unwrap();
+        reset_stats_for_test();
+
+        let mut below = make_responses_turns(19);
+        let res = apply_codex_responses_body(&mut below, "/v1/responses")
+            .await
+            .expect("compaction result");
+        assert!(!res.compacted);
+        let opts = CompactorOptions::load_from_file();
+        let snap = stats_snapshot(&opts);
+        assert_eq!(snap.total_requests, 1);
+        assert_eq!(snap.compacted, 0);
+        assert_eq!(snap.last_observed_turns, 19);
+        assert_eq!(snap.remaining_turns, 1);
+
+        let mut at = make_responses_turns(20);
+        let res = apply_codex_responses_body(&mut at, "/v1/responses")
+            .await
+            .expect("compaction result");
+        assert!(res.compacted);
+        let snap = stats_snapshot(&opts);
+        assert_eq!(snap.total_requests, 2);
+        assert_eq!(snap.compacted, 1);
+        assert_eq!(snap.last_observed_turns as usize, res.after_turns);
+        assert_eq!(snap.remaining_turns, 20usize.saturating_sub(res.after_turns));
+
+        std::env::remove_var("XINGCHI_COMPACTOR_HOME");
     }
 }

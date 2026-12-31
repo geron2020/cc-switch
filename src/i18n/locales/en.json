@@ -1265,6 +1265,28 @@
       "willLeaveRoute": "Turning this off returns the apps using it to direct.",
       "leftRoute": "Back to direct: {{apps}}.",
       "stackNeedsRouting": "Turn on Routing first."
+    },
+    "turnCompactor": {
+      "title": "Codex turn auto-compaction",
+      "help": "Some third-party upstreams cap the number of model turns in a single session (around 100). When enabled, Codex requests through the CC Switch local proxy fold older turns into a digest once the threshold is reached, keeping only the most recent turns intact. Shares ~/.xingchi-compactor/config.json with the standalone XingchiCompactor.",
+      "enabled": "Enable auto-compaction",
+      "enabledDescription": "When off, requests are forwarded as-is without folding history",
+      "imageGuard": "Auto-compress images (< 1 MB)",
+      "imageGuardDescription": "Oversized inline images are shrunk to fit within 950 KB",
+      "maxTurns": "Auto-compact every X turns",
+      "maxTurnsDescription": "Triggers on model reply turns; 50–92 recommended",
+      "preset": "{{count}} turns",
+      "keepRecentTurns": "Keep recent N turns",
+      "keepRecentTurnsDescription": "Full recent tool context kept after compaction",
+      "mode": "Compaction strategy",
+      "modeDescription": "Checkpoint mode preserves Prompt Cache as much as possible",
+      "modeCheckpoint": "Checkpoint digest",
+      "modeHandoff": "Lightweight handoff",
+      "statsTotal": "Requests forwarded",
+      "statsCompacted": "Auto-compactions",
+      "statsRemaining": "Turns until compaction",
+      "statsHint": "Counted since CC Switch last started",
+      "configPath": "Config file: {{path}}"
     }
   },
   "apps": {

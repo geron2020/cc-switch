@@ -1745,6 +1745,9 @@ pub fn run() {
             tray::tray_app_page_seen,
             commands::exit_proxy_apps_in_mode,
             commands::get_proxy_status,
+            // Codex 百轮自动压缩（内置 turn compactor）
+            commands::get_turn_compactor_status,
+            commands::save_turn_compactor_config,
             // Global & Per-App Config
             commands::get_global_proxy_config,
             commands::update_global_proxy_config,

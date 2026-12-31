@@ -1265,6 +1265,28 @@
       "willLeaveRoute": "オフにすると、この機能を使用中のアプリは直接接続に戻ります。",
       "leftRoute": "{{apps}} を直接接続に戻しました。",
       "stackNeedsRouting": "先に「ルーティング」をオンにしてください。"
+    },
+    "turnCompactor": {
+      "title": "Codex ターン自動圧縮",
+      "help": "一部のサードパーティ上流では、1 セッションあたりのモデル応答ターン数に上限（約 100 ターン）があります。有効にすると、CC Switch のローカルプロキシ経由の Codex リクエストは、しきい値に達したとき古いターンを要約に畳み込み、直近のターンのみ完全な文脈を保ちます。設定は単体版 XingchiCompactor と ~/.xingchi-compactor/config.json を共有します。",
+      "enabled": "自動圧縮を有効にする",
+      "enabledDescription": "オフの場合はそのまま転送し、履歴を畳み込みません",
+      "imageGuard": "画像を自動圧縮（< 1MB）",
+      "imageGuardDescription": "上限を超える画像を 950KB 以内に縮小します",
+      "maxTurns": "X ターンごとに自動圧縮",
+      "maxTurnsDescription": "モデルの応答ターン数で判定。50〜92 ターンを推奨",
+      "preset": "{{count}} ターン",
+      "keepRecentTurns": "直近 N ターンを保持",
+      "keepRecentTurnsDescription": "圧縮後に保持する直近の完全なツール文脈",
+      "mode": "圧縮方式",
+      "modeDescription": "チェックポイント方式は Prompt Cache をできるだけ維持します",
+      "modeCheckpoint": "チェックポイント要約",
+      "modeHandoff": "軽量な新セッション引き継ぎ",
+      "statsTotal": "転送リクエスト数",
+      "statsCompacted": "自動圧縮回数",
+      "statsRemaining": "圧縮までの残りターン",
+      "statsHint": "今回の CC Switch 起動以降の累計",
+      "configPath": "設定ファイル：{{path}}"
     }
   },
   "apps": {

@@ -1265,6 +1265,28 @@
       "willLeaveRoute": "关掉后，正在使用这项功能的应用会退回直连。",
       "leftRoute": "{{apps}} 已退回直连。",
       "stackNeedsRouting": "需要先打开「路由」。"
+    },
+    "turnCompactor": {
+      "title": "Codex 百轮自动压缩",
+      "help": "星驰等第三方上游对单个会话的模型回复轮数有上限（约 100 轮）。开启后，Codex 请求经过 CC Switch 本地路由时，达到设定轮数会自动把较早的轮次折叠成摘要，只保留最近若干轮完整上下文，避免触发上限。配置与独立版 XingchiCompactor 共用 ~/.xingchi-compactor/config.json。",
+      "enabled": "启用自动压缩",
+      "enabledDescription": "关闭后仅直通转发，不折叠历史",
+      "imageGuard": "图片自动压缩（< 1MB）",
+      "imageGuardDescription": "超限大图自动压至 950KB 内，避免模型拒收",
+      "maxTurns": "每 X 轮自动压缩",
+      "maxTurnsDescription": "按模型回复轮次触发，建议 50 ~ 92 轮",
+      "preset": "{{count}} 轮",
+      "keepRecentTurns": "保留最近 N 轮",
+      "keepRecentTurnsDescription": "压缩后保留的近期完整工具上下文",
+      "mode": "压缩策略",
+      "modeDescription": "锚点模式尽量保持 Prompt Cache",
+      "modeCheckpoint": "锚点摘要压缩",
+      "modeHandoff": "轻量新会话交接",
+      "statsTotal": "累计转发请求",
+      "statsCompacted": "已自动压缩",
+      "statsRemaining": "剩余压缩轮数",
+      "statsHint": "统计自本次启动 CC Switch 起累计",
+      "configPath": "配置文件：{{path}}"
     }
   },
   "apps": {
