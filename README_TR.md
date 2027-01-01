@@ -10,6 +10,16 @@
 - **Yeni giriş noktaları**: Ana pencerenin sol kenar çubuğunun altındaki ilk giriş (MCP'nin üstünde) olarak bağımsız "Otomatik Sıkıştırma" sayfası; menü çubuğu panelinde "Kullanım"ın yanına yeni "Sıkıştırma" sekmesi. Her ikisi de üç istatistik gösterir ve 2 saniyede bir canlı yenileme açılabilir.
 - **Uygulama içi güncelleme kapatıldı**: "Yeni sürüm bulundu" bildirimi kalır; ancak tek tıkla güncelleme, otomatik indirme ve kurulum önerisi gösterilmez.
 
+## Arayüz önizlemesi
+
+Ana pencerenin kenar çubuğundaki ilk giriş olan "Otomatik Sıkıştırma" sayfası:
+
+![compactor page](docs/images/fork/compactor-page.png)
+
+Menü çubuğu panelindeki "Sıkıştırma" sekmesi:
+
+<img src="docs/images/fork/tray-compactor-tab.png" alt="tray compactor tab" width="320">
+
 ## Derleme
 
 ```bash

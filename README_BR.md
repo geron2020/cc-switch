@@ -10,6 +10,16 @@ Fork pessoal baseado em [farion1231/cc-switch](https://github.com/farion1231/cc-
 - **Novas entradas na interface**: página própria "Compactação automática" como primeiro item no fim da barra lateral da janela principal (acima do MCP) e uma nova aba "Compactação" ao lado de "Uso" no painel da barra de menus. Ambas mostram três números de estatística e permitem ativar atualização em tempo real a cada 2 segundos.
 - **Atualização interna desativada**: o aviso "Nova versão encontrada" permanece, mas não há atualização com um clique, download automático nem sugestão de instalação.
 
+## Prévia da interface
+
+Página "Compactação automática" no topo da barra lateral da janela principal:
+
+![compactor page](docs/images/fork/compactor-page.png)
+
+Aba "Compactação" no painel da barra de menus:
+
+<img src="docs/images/fork/tray-compactor-tab.png" alt="tray compactor tab" width="320">
+
 ## Build
 
 ```bash

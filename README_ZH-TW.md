@@ -10,6 +10,16 @@
 - **新的入口介面**：主視窗側欄左下角第一欄（MCP 上方）獨立的「自動壓縮」頁；選單列面板新增「壓縮」標籤頁（在「用量」旁邊）；兩處都有三個統計數字，並可開啟每 2 秒的即時重新整理。
 - **屏蔽應用內升級**：保留「偵測到新版本」提示，但不再出現一鍵更新 / 自動下載 / 安裝提示。
 
+## 介面預覽
+
+主視窗側欄第一欄的「自動壓縮」頁：
+
+![compactor page](docs/images/fork/compactor-page.png)
+
+選單列面板的「壓縮」標籤頁：
+
+<img src="docs/images/fork/tray-compactor-tab.png" alt="tray compactor tab" width="320">
+
 ## 建置
 
 ```bash
