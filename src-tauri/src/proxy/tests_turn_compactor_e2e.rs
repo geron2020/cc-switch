@@ -27,16 +27,18 @@ mod tests {
     #[derive(Clone, Debug)]
     struct CapturedRequest {
         path: String,
+        headers: axum::http::HeaderMap,
         body: Value,
     }
 
-    /// 模拟 Responses 上游：记录请求体；`stream=true` 回一条 `response.completed` SSE，
+    /// 模拟 Responses 上游：记录请求头与请求体；`stream=true` 回一条 `response.completed` SSE，
     /// 否则回普通 JSON。响应 id 固定为 `resp_e2e_1`。
     async fn mock_responses_upstream(
         State(captured): State<Arc<Mutex<Vec<CapturedRequest>>>>,
         req: axum::extract::Request,
     ) -> Response {
         let path = req.uri().path().to_string();
+        let headers = req.headers().clone();
         let body_bytes = axum::body::to_bytes(req.into_body(), usize::MAX)
             .await
             .unwrap();
@@ -46,6 +48,7 @@ mod tests {
             .unwrap()
             .push(CapturedRequest {
                 path,
+                headers,
                 body: body.clone(),
             });
 
@@ -173,10 +176,32 @@ mod tests {
         let client = reqwest::Client::new();
 
         // 1) 20 轮对话 → 触发自动折叠
-        let body = make_responses_turns(20);
+        let mut body = make_responses_turns(20);
+        let original_uuid = "11111111-1111-4111-8111-111111111111";
+        body["client_metadata"] = json!({
+            "session_id": original_uuid,
+            "thread_id": original_uuid,
+            "x-codex-window-id": format!("{original_uuid}:0"),
+            "x-codex-turn-metadata": json!({
+                "session_id": original_uuid,
+                "thread_id": original_uuid,
+                "window_id": format!("{original_uuid}:0"),
+                "window_number": 0
+            })
+            .to_string()
+        });
         let original_len = body["input"].as_array().unwrap().len();
         let resp = client
             .post(format!("{proxy_url}/v1/responses"))
+            .header("session-id", original_uuid)
+            .header("thread-id", original_uuid)
+            .header("x-client-request-id", original_uuid)
+            .header("x-codex-window-id", format!("{original_uuid}:0"))
+            .header(
+                "x-codex-turn-metadata",
+                json!({"session_id": original_uuid, "thread_id": original_uuid, "window_id": format!("{original_uuid}:0")})
+                    .to_string(),
+            )
             .json(&body)
             .send()
             .await
@@ -186,6 +211,52 @@ mod tests {
         assert_eq!(status, reqwest::StatusCode::OK, "body: {resp_text}");
 
         let first = captured.lock().unwrap().last().cloned().unwrap();
+        // 折叠后会话标识必须整体轮换为新别名，星驰按这些标识判断“历史回退/前缀滑窗篡改”
+        let alias = first.body["client_metadata"]["session_id"]
+            .as_str()
+            .expect("折叠后 client_metadata.session_id 应存在")
+            .to_string();
+        assert_eq!(alias.len(), 36, "别名应为 UUID 形状：{alias}");
+        assert_ne!(alias, original_uuid);
+        assert_eq!(
+            first.body["client_metadata"]["thread_id"],
+            json!(alias)
+        );
+        assert_eq!(
+            first.body["client_metadata"]["x-codex-window-id"],
+            json!(format!("{alias}:0"))
+        );
+        for name in ["session-id", "thread-id", "x-client-request-id"] {
+            assert_eq!(
+                first.headers.get(name).and_then(|v| v.to_str().ok()),
+                Some(alias.as_str()),
+                "出站请求头 {name} 应轮换为别名"
+            );
+        }
+        assert_eq!(
+            first
+                .headers
+                .get("x-codex-window-id")
+                .and_then(|v| v.to_str().ok()),
+            Some(format!("{alias}:0").as_str())
+        );
+        let sent_meta: Value = serde_json::from_str(
+            first
+                .headers
+                .get("x-codex-turn-metadata")
+                .and_then(|v| v.to_str().ok())
+                .expect("x-codex-turn-metadata 应透传"),
+        )
+        .unwrap();
+        assert_eq!(sent_meta["session_id"], json!(alias));
+        assert_eq!(sent_meta["window_id"], json!(format!("{alias}:0")));
+        let body_meta: Value = serde_json::from_str(
+            first.body["client_metadata"]["x-codex-turn-metadata"]
+                .as_str()
+                .unwrap(),
+        )
+        .unwrap();
+        assert_eq!(body_meta["session_id"], json!(alias));
         let sent_input = first.body["input"].as_array().unwrap();
         assert!(
             sent_input.len() < original_len,

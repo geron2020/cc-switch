@@ -721,6 +721,115 @@ fn fnv1a_hex(s: &str) -> String {
 }
 
 // ============================================================================
+// 折叠后的会话身份轮换（星驰的反“历史回退/前缀滑窗篡改”检测）
+// ============================================================================
+
+/// 由原始会话标识 + epoch + 分块签名派生一个 UUID 形状的新会话 id。
+/// 同一 epoch 内输入相同则结果相同，跨 epoch 自然不同。
+pub fn derive_session_alias(base_identity: &str, epoch: usize, chunk_sig: &str) -> String {
+    let mut hex = String::with_capacity(40);
+    for i in 0..4 {
+        hex.push_str(&fnv1a_hex(&format!(
+            "{base_identity}|session-alias|{epoch}|{chunk_sig}|{i}"
+        )));
+    }
+    let chars: Vec<char> = hex.chars().take(32).collect();
+    let s: String = chars.into_iter().collect();
+    if s.len() < 32 {
+        return s;
+    }
+    format!(
+        "{}-{}-{}-{}-{}",
+        &s[0..8],
+        &s[8..12],
+        &s[12..16],
+        &s[16..20],
+        &s[20..32]
+    )
+}
+
+/// 保留 `uuid:0` 这类值的冒号后缀，只替换前面的 id。
+pub fn alias_window_id(old: &str, alias: &str) -> String {
+    match old.rfind(':') {
+        Some(idx) => format!("{alias}{}", &old[idx..]),
+        None => format!("{alias}:0"),
+    }
+}
+
+/// 原地改写 client_metadata 或其嵌套的 x-codex-turn-metadata JSON：
+/// session_id / thread_id / window_id 一律换成新别名，其余字段原样保留。
+pub fn rewrite_session_metadata_value(meta: &mut Value, alias: &str) {
+    let Some(obj) = meta.as_object_mut() else {
+        return;
+    };
+    for key in ["session_id", "thread_id", "conversation_id"] {
+        if obj.get(key).map(Value::is_string).unwrap_or(false) {
+            obj.insert(key.to_string(), Value::String(alias.to_string()));
+        }
+    }
+    for key in ["window_id", "x-codex-window-id"] {
+        if let Some(Value::String(old)) = obj.get(key) {
+            let next = alias_window_id(old, alias);
+            obj.insert(key.to_string(), Value::String(next));
+        }
+    }
+    if let Some(Value::String(inner_text)) = obj.get("x-codex-turn-metadata") {
+        if let Ok(mut inner) = serde_json::from_str::<Value>(inner_text) {
+            rewrite_session_metadata_value(&mut inner, alias);
+            obj.insert(
+                "x-codex-turn-metadata".to_string(),
+                Value::String(inner.to_string()),
+            );
+        }
+    }
+}
+
+/// 改写 `x-codex-turn-metadata` 头里的 JSON 字符串；解析失败返回 None。
+pub fn rewrite_turn_metadata_json(text: &str, alias: &str) -> Option<String> {
+    let mut value: Value = serde_json::from_str(text).ok()?;
+    rewrite_session_metadata_value(&mut value, alias);
+    Some(value.to_string())
+}
+
+/// 把折叠后派生的会话别名应用到出站请求头。
+/// 星驰主要按这些会话头识别“同一个会话”；只换 prompt_cache_key 拦不住它的检测。
+pub fn rewrite_compacted_session_headers(headers: &mut http::HeaderMap, alias: &str) {
+    let Ok(alias_value) = http::HeaderValue::from_str(alias) else {
+        return;
+    };
+    for name in [
+        "session-id",
+        "session_id",
+        "x-session-id",
+        "sessionid",
+        "thread-id",
+        "x-thread-id",
+        "x-client-request-id",
+        "conversation-id",
+        "x-conversation-id",
+    ] {
+        if headers.contains_key(name) {
+            headers.insert(name, alias_value.clone());
+        }
+    }
+    if let Some(old) = headers.get("x-codex-window-id").and_then(|v| v.to_str().ok()) {
+        if let Ok(v) = http::HeaderValue::from_str(&alias_window_id(old, alias)) {
+            headers.insert("x-codex-window-id", v);
+        }
+    }
+    if let Some(old) = headers
+        .get("x-codex-turn-metadata")
+        .and_then(|v| v.to_str().ok())
+    {
+        if let Some(next) = rewrite_turn_metadata_json(old, alias) {
+            if let Ok(v) = http::HeaderValue::from_str(&next) {
+                headers.insert("x-codex-turn-metadata", v);
+            }
+        }
+    }
+}
+
+// ============================================================================
 // 摘要生成
 // ============================================================================
 
@@ -1151,6 +1260,10 @@ pub struct CompactionResult {
     pub after_turns: usize,
     pub epoch: usize,
     pub body: Option<Value>,
+    /// 折叠后派生出的新会话身份（UUID 形状）。星驰按 session-id/thread-id/
+    /// client_metadata 这类会话标识追踪历史，折叠改写前缀后必须换新会话身份，
+    /// 否则会被判定为“会话历史回退或前缀滑窗篡改”。
+    pub session_alias: Option<String>,
 }
 
 impl CompactionResult {
@@ -1162,6 +1275,7 @@ impl CompactionResult {
             after_turns: total_turns,
             epoch: 0,
             body: None,
+            session_alias: None,
         }
     }
 }
@@ -1373,16 +1487,35 @@ pub fn compact_responses_body(body: &Value, opts: &CompactorOptions) -> Option<C
         obj.remove("previous_response_id");
     }
 
+    let mut session_alias: Option<String> = None;
     if opts.rotate_cache_key {
         let base_key = next_body
             .get("prompt_cache_key")
             .and_then(Value::as_str)
             .filter(|s| !s.is_empty())
             .map(str::to_string);
-        if let Some(base_key) = base_key {
-            let sig = chunk_signatures.join("-");
-            let next_key = derive_cache_key(&base_key, epoch, &sig, &kept_tail, opts);
+        let sig = chunk_signatures.join("-");
+        if let Some(base_key) = base_key.as_deref() {
+            let next_key = derive_cache_key(base_key, epoch, &sig, &kept_tail, opts);
             next_body["prompt_cache_key"] = Value::String(next_key);
+        }
+        // 会话身份轮换：优先用 prompt_cache_key（Codex 发的是会话 UUID），
+        // 否则退回 client_metadata 里的会话标识。同一 epoch 内派生结果稳定，
+        // 新 epoch 自然变成新会话，星驰侧由此把折叠后的请求当作新会话放行。
+        let base_identity = base_key.or_else(|| {
+            next_body
+                .get("client_metadata")
+                .and_then(|cm| cm.get("session_id").or_else(|| cm.get("thread_id")))
+                .and_then(Value::as_str)
+                .filter(|s| !s.is_empty())
+                .map(str::to_string)
+        });
+        if let Some(base_identity) = base_identity {
+            let alias = derive_session_alias(&base_identity, epoch, &sig);
+            if let Some(cm) = next_body.get_mut("client_metadata") {
+                rewrite_session_metadata_value(cm, &alias);
+            }
+            session_alias = Some(alias);
         }
     }
 
@@ -1393,6 +1526,7 @@ pub fn compact_responses_body(body: &Value, opts: &CompactorOptions) -> Option<C
         after_turns: kept_turns,
         epoch,
         body: Some(next_body),
+        session_alias,
     })
 }
 
@@ -1573,6 +1707,7 @@ pub fn compact_chat_body(body: &Value, opts: &CompactorOptions) -> Option<Compac
         after_turns: kept_turns,
         epoch,
         body: Some(next_body),
+        session_alias: None,
     })
 }
 
@@ -1986,6 +2121,140 @@ mod tests {
         let first = &input[2];
         assert_eq!(first["role"], json!("user"));
         assert!(first["content"][0]["text"].as_str().unwrap().contains("<turn-guard-checkpoint"));
+    }
+
+    fn assert_uuid_shaped(s: &str) {
+        assert_eq!(s.len(), 36, "alias 应为 UUID 形状：{s}");
+        for (i, c) in s.chars().enumerate() {
+            if matches!(i, 8 | 13 | 18 | 23) {
+                assert_eq!(c, '-', "alias 连字符位置不对：{s}");
+            } else {
+                assert!(c.is_ascii_hexdigit(), "alias 应只含十六进制字符：{s}");
+            }
+        }
+    }
+
+    #[test]
+    fn compaction_derives_alias_and_rewrites_client_metadata() {
+        let mut body = make_responses_turns(20);
+        let turn_meta = json!({
+            "session_id": "sess-123",
+            "thread_id": "sess-123",
+            "window_id": "sess-123:0",
+            "window_number": 0,
+            "installation_id": "keep-me"
+        })
+        .to_string();
+        body["client_metadata"] = json!({
+            "session_id": "sess-123",
+            "thread_id": "sess-123",
+            "root_turn_id": "turn-root-1",
+            "x-codex-window-id": "sess-123:0",
+            "x-codex-turn-metadata": turn_meta
+        });
+        let opts = CompactorOptions::from_json(&json!({"enabled": true, "maxTurns": 20, "keepRecentTurns": 6}));
+        let res = compact_request_body(&mut body, &opts, "/v1/responses").unwrap();
+        assert!(res.compacted);
+        let alias = res.session_alias.clone().expect("折叠后应派生会话别名");
+        assert_uuid_shaped(&alias);
+        assert_ne!(alias, "sess-123");
+
+        let cm = &body["client_metadata"];
+        assert_eq!(cm["session_id"], json!(alias));
+        assert_eq!(cm["thread_id"], json!(alias));
+        assert_eq!(cm["root_turn_id"], json!("turn-root-1"));
+        assert_eq!(cm["x-codex-window-id"], json!(format!("{alias}:0")));
+        let inner: Value =
+            serde_json::from_str(cm["x-codex-turn-metadata"].as_str().unwrap()).unwrap();
+        assert_eq!(inner["session_id"], json!(alias));
+        assert_eq!(inner["thread_id"], json!(alias));
+        assert_eq!(inner["window_id"], json!(format!("{alias}:0")));
+        assert_eq!(inner["window_number"], json!(0));
+        assert_eq!(inner["installation_id"], json!("keep-me"));
+    }
+
+    #[test]
+    fn session_alias_stable_within_epoch_and_changes_across_epochs() {
+        let opts = CompactorOptions::from_json(&json!({"enabled": true, "maxTurns": 20, "keepRecentTurns": 6}));
+        let mut a = make_responses_turns(20);
+        let r1 = compact_request_body(&mut a, &opts, "/v1/responses").unwrap();
+        let mut b = make_responses_turns(30);
+        let r2 = compact_request_body(&mut b, &opts, "/v1/responses").unwrap();
+        assert_eq!(r1.epoch, 1);
+        assert_eq!(r2.epoch, 1);
+        assert_eq!(r1.session_alias, r2.session_alias, "同一 epoch 内别名应稳定");
+        assert!(
+            a.get("client_metadata").is_none(),
+            "原请求没有 client_metadata 时不应凭空添加"
+        );
+        // epoch 2：T = maxTurns + stride = 20 + 14 = 34
+        let mut c = make_responses_turns(34);
+        c["client_metadata"] = json!({"session_id": "sess-123", "thread_id": "sess-123"});
+        let r3 = compact_request_body(&mut c, &opts, "/v1/responses").unwrap();
+        assert_eq!(r3.epoch, 2);
+        let alias3 = r3.session_alias.clone().unwrap();
+        assert_uuid_shaped(&alias3);
+        assert_ne!(Some(alias3.clone()), r1.session_alias, "跨 epoch 别名应变化");
+        assert_eq!(c["client_metadata"]["session_id"], json!(alias3));
+    }
+
+    #[test]
+    fn rewrite_compacted_session_headers_rotates_session_identifiers() {
+        use http::{HeaderMap, HeaderValue};
+        let mut headers = HeaderMap::new();
+        let old = "11111111-1111-4111-8111-111111111111";
+        for name in [
+            "session-id",
+            "session_id",
+            "thread-id",
+            "x-client-request-id",
+        ] {
+            headers.insert(name, HeaderValue::from_static(old));
+        }
+        headers.insert(
+            "x-codex-window-id",
+            HeaderValue::from_str(&format!("{old}:2")).unwrap(),
+        );
+        headers.insert(
+            "x-codex-turn-metadata",
+            HeaderValue::from_str(
+                &json!({"session_id": old, "thread_id": old, "window_id": format!("{old}:2"), "window_number": 2})
+                    .to_string(),
+            )
+            .unwrap(),
+        );
+        headers.insert("authorization", HeaderValue::from_static("Bearer keep"));
+        headers.insert("originator", HeaderValue::from_static("codex_cli_rs"));
+
+        let alias = derive_session_alias(old, 2, "sig");
+        assert_uuid_shaped(&alias);
+        rewrite_compacted_session_headers(&mut headers, &alias);
+
+        for name in [
+            "session-id",
+            "session_id",
+            "thread-id",
+            "x-client-request-id",
+        ] {
+            assert_eq!(headers.get(name).unwrap().to_str().unwrap(), alias, "{name}");
+        }
+        assert_eq!(
+            headers.get("x-codex-window-id").unwrap().to_str().unwrap(),
+            format!("{alias}:2")
+        );
+        let meta: Value = serde_json::from_str(
+            headers
+                .get("x-codex-turn-metadata")
+                .unwrap()
+                .to_str()
+                .unwrap(),
+        )
+        .unwrap();
+        assert_eq!(meta["session_id"], json!(alias));
+        assert_eq!(meta["thread_id"], json!(alias));
+        assert_eq!(meta["window_id"], json!(format!("{alias}:2")));
+        assert_eq!(headers.get("authorization").unwrap(), "Bearer keep");
+        assert_eq!(headers.get("originator").unwrap(), "codex_cli_rs");
     }
 
     #[test]

@@ -2462,6 +2462,7 @@ impl RequestForwarder {
 
         // 百轮自动压缩（XingchiCompactor turn-guard 移植）：previous_response_id 快照还原 →
         // 内联大图压缩 → 孤儿 tool output 清洗 → 旧轮次折叠。只处理原生 Responses 请求体。
+        let mut compacted_session_alias: Option<String> = None;
         if matches!(app_type, AppType::Codex)
             && !codex_responses_to_chat
             && !codex_responses_to_anthropic
@@ -2481,6 +2482,7 @@ impl RequestForwarder {
                         outcome.epoch,
                         provider.id
                     );
+                    compacted_session_alias = outcome.session_alias.clone();
                 }
             }
         }
@@ -2780,6 +2782,13 @@ impl RequestForwarder {
         }
 
         reject_proxy_placeholder_for_managed_account_upstream(&url, &ordered_headers)?;
+
+        // 折叠改写历史后，把会话标识（session-id/thread-id/x-client-request-id/
+        // x-codex-window-id/x-codex-turn-metadata）一并换成按 epoch 派生的新身份。
+        // 星驰按这些标识追踪会话历史：沿用旧标识会被判定为“会话历史回退或前缀滑窗篡改”。
+        if let Some(alias) = compacted_session_alias.as_deref() {
+            super::turn_compactor::rewrite_compacted_session_headers(&mut ordered_headers, alias);
+        }
 
         // 日志目标 URL 的脱敏分两种情形：
         // - 有已知密钥(log_secrets 非空)：记录脱敏后的完整 URL，剥 userinfo/query
