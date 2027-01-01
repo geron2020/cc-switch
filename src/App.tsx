@@ -203,6 +203,11 @@ const SessionManagerPage = lazy(() =>
     default: m.SessionManagerPage,
   })),
 );
+const TurnCompactorPage = lazy(() =>
+  import("@/components/compactor/TurnCompactorPage").then((m) => ({
+    default: m.TurnCompactorPage,
+  })),
+);
 const UsageScriptModal = lazy(() => import("@/components/UsageScriptModal"));
 const UnifiedMcpPanel = lazy(() => import("@/components/mcp/UnifiedMcpPanel"));
 const PromptPanel = lazy(() => import("@/components/prompts/PromptPanel"));
@@ -1942,6 +1947,8 @@ function App() {
     // 功能关着：上面的 effect 马上会切回供应商页，这一帧不挂载它的页面（不发它的请求）
     if (!isViewAvailable(settingsData, currentView)) return null;
     switch (currentView) {
+      case "compactor":
+        return <TurnCompactorPage />;
       case "usage":
         return (
           <UsagePage

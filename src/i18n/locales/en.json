@@ -1384,7 +1384,9 @@
       "statsCompacted": "Auto-compactions",
       "statsRemaining": "Turns until compaction",
       "statsHint": "Counted since CC Switch last started",
-      "configPath": "Config file: {{path}}"
+      "configPath": "Config file: {{path}}",
+      "liveRefresh": "Live stats refresh",
+      "liveRefreshDescription": "While on, the stats below refresh every 2 seconds"
     }
   },
   "apps": {
@@ -4094,7 +4096,8 @@
     },
     "needsAttention": "Needs attention",
     "back": "Back",
-    "plugins": "Plugins"
+    "plugins": "Plugins",
+    "compactor": "Auto Compaction"
   },
   "appsPage": {
     "appState": "State for {{name}}",

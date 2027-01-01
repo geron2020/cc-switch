@@ -1384,7 +1384,9 @@
       "statsCompacted": "자동 압축 횟수",
       "statsRemaining": "압축까지 남은 턴",
       "statsHint": "이번 CC Switch 시작 이후 누적",
-      "configPath": "설정 파일: {{path}}"
+      "configPath": "설정 파일: {{path}}",
+      "liveRefresh": "통계 실시간 새로고침",
+      "liveRefreshDescription": "켜면 아래 통계가 2초마다 새로고침됩니다"
     }
   },
   "apps": {
@@ -4094,7 +4096,8 @@
     },
     "needsAttention": "주의가 필요함",
     "back": "뒤로",
-    "plugins": "플러그인"
+    "plugins": "플러그인",
+    "compactor": "자동 압축"
   },
   "appsPage": {
     "appState": "{{name}} 상태",

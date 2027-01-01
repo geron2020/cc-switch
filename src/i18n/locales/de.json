@@ -1384,7 +1384,9 @@
       "statsCompacted": "Automatische Komprimierungen",
       "statsRemaining": "Turns bis zur Komprimierung",
       "statsHint": "Gezählt seit dem letzten Start von CC Switch",
-      "configPath": "Konfigurationsdatei: {{path}}"
+      "configPath": "Konfigurationsdatei: {{path}}",
+      "liveRefresh": "Live-Statistikaktualisierung",
+      "liveRefreshDescription": "Wenn aktiviert, werden die Statistiken unten alle 2 Sekunden aktualisiert"
     }
   },
   "apps": {
@@ -4094,7 +4096,8 @@
     },
     "needsAttention": "Erfordert Aufmerksamkeit",
     "back": "Zurück",
-    "plugins": "Plugins"
+    "plugins": "Plugins",
+    "compactor": "Auto-Komprimierung"
   },
   "appsPage": {
     "appState": "Status für {{name}}",

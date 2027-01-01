@@ -1384,7 +1384,9 @@
       "statsCompacted": "Автосжатий",
       "statsRemaining": "Ходов до сжатия",
       "statsHint": "Учитывается с момента последнего запуска CC Switch",
-      "configPath": "Файл конфигурации: {{path}}"
+      "configPath": "Файл конфигурации: {{path}}",
+      "liveRefresh": "Обновление статистики в реальном времени",
+      "liveRefreshDescription": "Если включено, статистика ниже обновляется каждые 2 секунды"
     }
   },
   "apps": {
@@ -4094,7 +4096,8 @@
     },
     "needsAttention": "Требует внимания",
     "back": "Назад",
-    "plugins": "Плагины"
+    "plugins": "Плагины",
+    "compactor": "Автосжатие"
   },
   "appsPage": {
     "appState": "Статус {{name}}",

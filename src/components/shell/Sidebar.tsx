@@ -18,6 +18,7 @@ import {
   LayoutGrid,
   Puzzle,
   Route,
+  Scissors,
   Server,
   Settings,
   SlidersHorizontal,
@@ -282,6 +283,7 @@ function MainDirectory({
     trailingLabel?: string;
     alert?: string;
   }[] = [
+    { page: "compactor", label: t("nav.compactor"), icon: Scissors },
     { page: "mcp", label: "MCP", icon: Server },
     { page: "skills", label: t("nav.skills"), icon: SkillsIcon },
     { page: "plugins", label: t("nav.plugins"), icon: Puzzle },

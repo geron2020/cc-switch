@@ -1384,7 +1384,9 @@
       "statsCompacted": "自動圧縮回数",
       "statsRemaining": "圧縮までの残りターン",
       "statsHint": "今回の CC Switch 起動以降の累計",
-      "configPath": "設定ファイル：{{path}}"
+      "configPath": "設定ファイル：{{path}}",
+      "liveRefresh": "統計をリアルタイム更新",
+      "liveRefreshDescription": "オンにすると下の統計を 2 秒ごとに更新します"
     }
   },
   "apps": {
@@ -4094,7 +4096,8 @@
     },
     "needsAttention": "対応が必要",
     "back": "戻る",
-    "plugins": "プラグイン"
+    "plugins": "プラグイン",
+    "compactor": "自動圧縮"
   },
   "appsPage": {
     "appState": "{{name}} の状態",

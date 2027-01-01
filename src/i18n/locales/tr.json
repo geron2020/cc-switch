@@ -1384,7 +1384,9 @@
       "statsCompacted": "Otomatik sıkıştırma",
       "statsRemaining": "Sıkıştırmaya kalan tur",
       "statsHint": "CC Switch'in bu açılışından bu yana sayılır",
-      "configPath": "Ayar dosyası: {{path}}"
+      "configPath": "Ayar dosyası: {{path}}",
+      "liveRefresh": "Canlı istatistik yenileme",
+      "liveRefreshDescription": "Açıkken aşağıdaki istatistikler her 2 saniyede bir yenilenir"
     }
   },
   "apps": {
@@ -4027,7 +4029,8 @@
     },
     "needsAttention": "Dikkat edilmesi gerekiyor",
     "back": "Geri",
-    "plugins": "Eklentiler"
+    "plugins": "Eklentiler",
+    "compactor": "Otomatik Sıkıştırma"
   },
   "appsPage": {
     "appState": "{{name}} durumu",

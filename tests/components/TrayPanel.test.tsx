@@ -37,6 +37,9 @@ vi.mock("@/tray-panel/api", async (importOriginal) => ({
   },
 }));
 vi.mock("@/tray-panel/UsageTab", () => ({ UsageTab: () => <div>Usage</div> }));
+vi.mock("@/tray-panel/CompactorTab", () => ({
+  CompactorTab: () => <div>Compactor</div>,
+}));
 
 const texts: PanelTexts = {
   switchProvider: "Switch provider",
@@ -50,6 +53,7 @@ const texts: PanelTexts = {
   openPanel: "Open panel",
   configTab: "Configuration",
   usageTab: "Usage",
+  compactorTab: "Compaction",
   resetsIn: "Resets in {when}",
   durationDays: "{n}d",
   durationHours: "{n}h",
@@ -801,7 +805,22 @@ describe("TrayPanel window layout", () => {
     renderPanel();
     // 应用列表在，说明显示的是配置页
     await screen.findByRole("button", { name: /^Claude Code default/ });
-    expect(screen.getByRole("tablist").parentElement).toHaveClass("hidden");
+    // 用量标签隐藏，但压缩标签仍在
+    expect(screen.queryByRole("tab", { name: "Usage" })).toBeNull();
+    expect(screen.getByRole("tab", { name: "Compaction" })).toBeInTheDocument();
+  });
+
+  it("switches to the Compaction tab next to Usage", async () => {
+    vi.mocked(trayPanelApi.state).mockResolvedValue(state);
+    vi.mocked(trayPanelApi.placement).mockResolvedValue(windows);
+    renderPanel();
+    await screen.findByRole("tab", { name: "Usage" });
+    fireEvent.click(screen.getByRole("tab", { name: "Compaction" }));
+    await screen.findByText("Compactor");
+    expect(screen.getByRole("tab", { name: "Compaction" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
   });
 
   it("labels the checked row of an additive app as added, not in use", async () => {

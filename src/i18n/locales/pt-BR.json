@@ -1384,7 +1384,9 @@
       "statsCompacted": "Sobrescritas automáticas",
       "statsRemaining": "Turnos até a sobrescrita",
       "statsHint": "Contado desde a última inicialização do CC Switch",
-      "configPath": "Arquivo de configuração: {{path}}"
+      "configPath": "Arquivo de configuração: {{path}}",
+      "liveRefresh": "Atualização de estatísticas em tempo real",
+      "liveRefreshDescription": "Quando ativado, as estatísticas abaixo são atualizadas a cada 2 segundos"
     }
   },
   "apps": {
@@ -4094,7 +4096,8 @@
     },
     "needsAttention": "Requer atenção",
     "back": "Voltar",
-    "plugins": "Plugins"
+    "plugins": "Plugins",
+    "compactor": "Compactação automática"
   },
   "appsPage": {
     "appState": "Estado de {{name}}",

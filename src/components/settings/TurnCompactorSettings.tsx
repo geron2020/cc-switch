@@ -26,9 +26,28 @@ const PRESET_TURNS = [50, 70, 85, 92] as const;
 const MIN_MAX_TURNS = 10;
 const MAX_MAX_TURNS = 98;
 const MIN_KEEP_TURNS = 2;
+/** 实时刷新开关记在本地：面板重新打开时沿用上次选择。 */
+const LIVE_REFRESH_KEY = "cc-switch-turn-compactor-live-stats";
+const LIVE_REFRESH_MS = 2000;
+
+function readLiveRefresh(): boolean {
+  try {
+    return window.localStorage.getItem(LIVE_REFRESH_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function rememberLiveRefresh(on: boolean) {
+  try {
+    window.localStorage.setItem(LIVE_REFRESH_KEY, on ? "1" : "0");
+  } catch {
+    // 存不了不影响本次使用
+  }
+}
 
 /**
- * 设置 → 本地路由 → Codex 百轮自动压缩。
+ * Codex 百轮自动压缩（独立全局页 / 托盘面板共用同一套配置）。
  *
  * 配置读写 `~/.xingchi-compactor/config.json`（与独立版 XingchiCompactor 共用），
  * 压缩引擎每次请求都会重新读取，保存后立即对新请求生效。
@@ -39,6 +58,7 @@ export function TurnCompactorSettings() {
   const [saving, setSaving] = useState(false);
   const [maxDraft, setMaxDraft] = useState<string>();
   const [keepDraft, setKeepDraft] = useState<string>();
+  const [liveRefresh, setLiveRefresh] = useState<boolean>(readLiveRefresh);
 
   useEffect(() => {
     let cancelled = false;
@@ -55,6 +75,36 @@ export function TurnCompactorSettings() {
       cancelled = true;
     };
   }, []);
+
+  // 打开「实时刷新统计」时每 2 秒拉一次状态；面板卸载（离开页面）即停。
+  useEffect(() => {
+    if (!liveRefresh) return;
+    let cancelled = false;
+    let inFlight = false;
+    const tick = async () => {
+      if (inFlight) return;
+      inFlight = true;
+      try {
+        const next = await turnCompactorApi.getStatus();
+        if (!cancelled && next) setStatus(next);
+      } catch {
+        // 自动刷新失败不弹错，下次再试
+      } finally {
+        inFlight = false;
+      }
+    };
+    void tick();
+    const timer = window.setInterval(() => void tick(), LIVE_REFRESH_MS);
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+    };
+  }, [liveRefresh]);
+
+  const toggleLiveRefresh = (on: boolean) => {
+    setLiveRefresh(on);
+    rememberLiveRefresh(on);
+  };
 
   const update = useCallback(
     async (patch: Partial<TurnCompactorConfig>) => {
@@ -226,6 +276,12 @@ export function TurnCompactorSettings() {
               </SelectContent>
             </Select>
           }
+        />
+        <SettingsSwitchRow
+          label={t("settings.turnCompactor.liveRefresh")}
+          description={t("settings.turnCompactor.liveRefreshDescription")}
+          checked={liveRefresh}
+          onCheckedChange={toggleLiveRefresh}
         />
       </SettingsCard>
 

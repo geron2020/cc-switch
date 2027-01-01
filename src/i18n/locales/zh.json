@@ -1384,7 +1384,9 @@
       "statsCompacted": "已自动压缩",
       "statsRemaining": "剩余压缩轮数",
       "statsHint": "统计自本次启动 CC Switch 起累计",
-      "configPath": "配置文件：{{path}}"
+      "configPath": "配置文件：{{path}}",
+      "liveRefresh": "实时刷新统计",
+      "liveRefreshDescription": "开启后每 2 秒自动刷新下方统计数字"
     }
   },
   "apps": {
@@ -4094,7 +4096,8 @@
     },
     "needsAttention": "需要处理",
     "back": "返回",
-    "plugins": "插件"
+    "plugins": "插件",
+    "compactor": "自动压缩"
   },
   "appsPage": {
     "appState": "{{name}} 的状态",

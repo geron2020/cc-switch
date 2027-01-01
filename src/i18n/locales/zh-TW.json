@@ -1384,7 +1384,9 @@
       "statsCompacted": "已自動壓縮",
       "statsRemaining": "剩餘壓縮輪數",
       "statsHint": "統計自本次啟動 CC Switch 起累計",
-      "configPath": "設定檔：{{path}}"
+      "configPath": "設定檔：{{path}}",
+      "liveRefresh": "即時重新整理統計",
+      "liveRefreshDescription": "開啟後每 2 秒自動重新整理下方統計數字"
     }
   },
   "apps": {
@@ -4094,7 +4096,8 @@
     },
     "needsAttention": "需要處理",
     "back": "返回",
-    "plugins": "外掛"
+    "plugins": "外掛",
+    "compactor": "自動壓縮"
   },
   "appsPage": {
     "appState": "{{name}} 的狀態",

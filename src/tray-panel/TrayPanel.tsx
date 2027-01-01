@@ -70,7 +70,22 @@ const LazyUsageTab = lazy(async () => {
   return { default: UsageTab };
 });
 
-type Tab = "config" | "usage";
+const LazyCompactorTab = lazy(async () => {
+  const [{ i18nReady, syncLanguageFromSettings }, { CompactorTab }] =
+    await Promise.all([import("@/i18n"), import("./CompactorTab")]);
+  await i18nReady;
+  try {
+    const stored = window.localStorage.getItem(LANGUAGE_KEY);
+    if (stored) {
+      await syncLanguageFromSettings(stored);
+    }
+  } catch {
+    // 读不到沿用当前语言
+  }
+  return { default: CompactorTab };
+});
+
+type Tab = "config" | "usage" | "compactor";
 const TAB_KEY = "cc-switch-tray-tab";
 /** 使用固定画布时，窗口在一次弹出里的最大高度 */
 const CANVAS_MAX_HEIGHT = 760;
@@ -100,9 +115,8 @@ const FOCUS_RING =
 
 function readTab(): Tab {
   try {
-    return window.localStorage.getItem(TAB_KEY) === "usage"
-      ? "usage"
-      : "config";
+    const stored = window.localStorage.getItem(TAB_KEY);
+    return stored === "usage" || stored === "compactor" ? stored : "config";
   } catch {
     return "config";
   }
@@ -908,9 +922,12 @@ export function TrayPanel() {
   );
   const [state, setState] = useState<TrayPanelState | null>(null);
   const [storedTab, setTab] = useState<Tab>(readTab);
-  // 用量统计功能关着（设置 → 通用）：没有「用量」页，标签条也不用显示
+  // 用量统计功能关着（设置 → 通用）：没有「用量」页；「压缩」页一直有
   const usageTabOn = state?.usageEnabled !== false;
-  const tab: Tab = usageTabOn ? storedTab : "config";
+  const tab: Tab = storedTab === "usage" && !usageTabOn ? "config" : storedTab;
+  const tabs: Tab[] = usageTabOn
+    ? ["config", "usage", "compactor"]
+    : ["config", "compactor"];
   const [openApp, setOpenApp] = useState<string | null>(null);
   /** 子面板是从另一个应用换过来的（不是刚展开）：内容做一次很短的淡入 */
   const [swapped, setSwapped] = useState(false);
@@ -986,7 +1003,7 @@ export function TrayPanel() {
             ? stored
             : languageFromLocale(navigator.language ?? ""),
         );
-        if (stored && readTab() === "usage") {
+        if (stored && readTab() !== "config") {
           void import("@/i18n").then(({ syncLanguageFromSettings }) =>
             syncLanguageFromSettings(stored),
           );
@@ -1449,15 +1466,12 @@ export function TrayPanel() {
           </button>
         </div>
 
-        <div
-          data-other-item
-          className={cn("shrink-0 px-3 pb-2", !usageTabOn && "hidden")}
-        >
+        <div data-other-item className="shrink-0 px-3 pb-2">
           <div
             role="tablist"
             className="flex rounded-lg bg-black/[0.06] p-0.5 dark:bg-white/[0.08]"
           >
-            {(["config", "usage"] as const).map((value) => (
+            {tabs.map((value) => (
               <button
                 key={value}
                 type="button"
@@ -1465,14 +1479,18 @@ export function TrayPanel() {
                 aria-selected={tab === value}
                 onClick={() => changeTab(value)}
                 className={cn(
-                  "flex-1 rounded-md py-1 text-xs font-medium transition-colors",
+                  "flex-1 whitespace-nowrap rounded-md py-1 text-xs font-medium transition-colors",
                   FOCUS_RING,
                   tab === value
                     ? "bg-white text-foreground shadow-sm dark:bg-white/[0.16]"
                     : "text-muted-foreground hover:text-foreground",
                 )}
               >
-                {value === "config" ? texts.configTab : texts.usageTab}
+                {value === "config"
+                  ? texts.configTab
+                  : value === "usage"
+                    ? texts.usageTab
+                    : texts.compactorTab}
               </button>
             ))}
           </div>
@@ -1544,7 +1562,7 @@ export function TrayPanel() {
                 />
               ))}
             </div>
-          ) : (
+          ) : tab === "usage" ? (
             <Suspense
               fallback={
                 <div className="flex h-40 items-center justify-center text-muted-foreground">
@@ -1555,6 +1573,19 @@ export function TrayPanel() {
               <LazyUsageTab
                 refreshKey={shownCount}
                 visible={panelVisible && tab === "usage"}
+              />
+            </Suspense>
+          ) : (
+            <Suspense
+              fallback={
+                <div className="flex h-40 items-center justify-center text-muted-foreground">
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                </div>
+              }
+            >
+              <LazyCompactorTab
+                refreshKey={shownCount}
+                visible={panelVisible && tab === "compactor"}
               />
             </Suspense>
           )}
