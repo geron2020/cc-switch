@@ -10,6 +10,16 @@ Persönlicher Fork auf Basis von [farion1231/cc-switch](https://github.com/fario
 - **Neue Einstiegspunkte**: ein eigener Bereich „Automatische Komprimierung“ als erster Eintrag unten in der Seitenleiste des Hauptfensters (oberhalb von MCP) und ein neuer Tab „Komprimierung“ neben „Nutzung“ im Menüleisten-Panel. Beide zeigen drei Kennzahlen und bieten eine optionale Aktualisierung im 2-Sekunden-Takt.
 - **In-App-Updates deaktiviert**: Der Hinweis „Neue Version gefunden“ bleibt erhalten, Ein-Klick-Update, automatischer Download und Installationshinweise entfallen.
 
+## Vorschau
+
+Seite „Automatische Komprimierung“ oben in der Seitenleiste des Hauptfensters:
+
+![compactor page](docs/images/fork/compactor-page.png)
+
+Tab „Komprimierung“ im Menüleisten-Panel:
+
+<img src="docs/images/fork/tray-compactor-tab.png" alt="tray compactor tab" width="320">
+
 ## Build
 
 ```bash

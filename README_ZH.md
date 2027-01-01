@@ -10,6 +10,16 @@
 - **新的入口界面**：主窗口侧栏左下角第一栏（MCP 上方）独立的「自动压缩」页；菜单栏面板新增「压缩」标签页（在「用量」旁边）；两处都带三个统计数字，并可开启每 2 秒的实时刷新。
 - **屏蔽应用内升级**：保留「检测到新版本」提示，但不再出现一键更新 / 自动下载 / 安装提示。
 
+## 界面预览
+
+主窗口侧栏第一栏的「自动压缩」页：
+
+![compactor page](docs/images/fork/compactor-page.png)
+
+菜单栏面板的「压缩」标签页：
+
+<img src="docs/images/fork/tray-compactor-tab.png" alt="tray compactor tab" width="320">
+
 ## 构建
 
 ```bash
