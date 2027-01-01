@@ -2,6 +2,8 @@
 
 基于 [farion1231/cc-switch](https://github.com/farion1231/cc-switch) v4.0.66 的个人 fork，在本地代理（127.0.0.1:15721）里内置了 Codex 对话自动压缩。原版功能、文档与下载见上游仓库。
 
+[简体中文](README_ZH.md) | [繁體中文](README_ZH-TW.md) | [日本語](README_JA.md) | [한국어](README_KO.md) | [Deutsch](README_DE.md) | [Русский](README_RU.md) | [Türkçe](README_TR.md) | [Português-BR](README_BR.md)
+
 ## 这个分支改了什么
 
 - **Codex 百轮自动压缩**：Codex 走 CC Switch 本地路由时，每 N 轮请求把较早的对话折叠成摘要（默认 85 轮触发、保留最近 25 轮），同时支持「轻量新会话交接」模式和 `previous_response_id` 快照还原；配置读写 `~/.xingchi-compactor/config.json`，保存即生效，无需重启。
