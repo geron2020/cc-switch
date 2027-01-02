@@ -2,6 +2,18 @@
 
 use serde_json::Value;
 
+/// Codex 把客户端真正选的档位写进 `client_metadata["x-codex-turn-metadata"]`
+/// （JSON 字符串）的 `reasoning_effort`。顶层 `reasoning.effort` 最高只到 `xhigh`：
+/// 选 Ultra 时顶层发 `xhigh`，`ultra` 只在这个元数据里。
+fn codex_turn_metadata_effort(body: &Value) -> Option<String> {
+    let text = body
+        .pointer("/client_metadata/x-codex-turn-metadata")
+        .and_then(Value::as_str)?;
+    let meta: Value = serde_json::from_str(text).ok()?;
+    let effort = meta.get("reasoning_effort")?.as_str()?.trim();
+    (!effort.is_empty()).then(|| effort.to_ascii_lowercase())
+}
+
 pub(crate) fn reasoning_effort(body: &Value) -> Option<String> {
     match body.pointer("/thinking/type").and_then(Value::as_str) {
         Some("disabled") => return Some("none".into()),
@@ -19,6 +31,10 @@ pub(crate) fn reasoning_effort(body: &Value) -> Option<String> {
     // Codex keeps the session's starting effort at the top level after a mid-session switch.
     if let Some(effort) = crate::proxy::providers::codex_configuration_update_effort(body) {
         return Some(effort.trim().to_ascii_lowercase());
+    }
+    // Codex 选的 Ultra 只在 turn metadata 里：顶层 reasoning.effort 最高只写到 xhigh。
+    if let Some(effort) = codex_turn_metadata_effort(body) {
+        return Some(effort);
     }
     [
         "/reasoning/effort",
@@ -128,6 +144,26 @@ mod tests {
         }
         let body = json!({"input": [update("high")]});
         assert_eq!(reasoning_effort(&body).as_deref(), Some("high"));
+    }
+
+    #[test]
+    fn reads_codex_selected_effort_from_turn_metadata() {
+        let meta = json!({"model": "gpt-6.1-sol", "reasoning_effort": "ultra"}).to_string();
+        let body = json!({
+            "reasoning": {"effort": "xhigh"},
+            "client_metadata": {"x-codex-turn-metadata": meta}
+        });
+        assert_eq!(reasoning_effort(&body).as_deref(), Some("ultra"));
+
+        // 元数据缺失、非法或为空时回落到顶层档位。
+        for body in [
+            json!({"reasoning": {"effort": "xhigh"}, "client_metadata": {"x-codex-turn-metadata": "{bad"}}),
+            json!({"reasoning": {"effort": "xhigh"}, "client_metadata": {"x-codex-turn-metadata": {"reasoning_effort": " "}}}),
+            json!({"reasoning": {"effort": "xhigh"}, "client_metadata": {"x-codex-turn-metadata": {"reasoning_effort": 3}}}),
+            json!({"reasoning": {"effort": "xhigh"}}),
+        ] {
+            assert_eq!(reasoning_effort(&body).as_deref(), Some("xhigh"), "{body}");
+        }
     }
 
     #[test]
